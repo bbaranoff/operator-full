@@ -327,7 +327,7 @@ iso() {
         b="${XDG_CACHE_HOME:-$HOME/.cache}/operator-full/build"
         if [ -d "$b/.git" ]; then faire git -C "$b" pull -q --ff-only
         else faire git clone -q --depth 1 "${DEPOTS_URL:-https://github.com/bbaranoff}/build" "$b" \
-                 || { echo "operator-full iso : clone de build impossible (dépôt privé : gh auth setup-git, ou DEPOTS_URL=file:///clones)" >&2; exit 1; }; fi
+                 || { echo "operator-full iso : clone de build impossible (réseau ? ou DEPOTS_URL=file:///clones)" >&2; exit 1; }; fi
     fi
     faire mkdir -p "$sortie"
     faire env SORTIE="$sortie" "$b/compile.sh" CIBLE=iso PROFIL="$profil" MODE=deb ISO_NOM=operator-full
