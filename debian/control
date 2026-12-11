@@ -133,3 +133,57 @@ Description: The whole GSM bench: every package of the PPA
  sim, sound, perf, gprs, 4g, ciphering, capture, ...).
  The legacy packages are gone: osmo-norf-* (osmo-all and osmo-dsp replace
  them) and osmo-operator-full (operator-dsp removes it).
+
+Package: operator-ppa
+Architecture: all
+Depends: ${misc:Depends},
+ operator-full,
+ osmo-all,
+ osmo-dsp,
+ osmo-grgsm,
+ osmo-gtk,
+ operator-tools,
+ demo,
+ gsup-smsc-proto,
+ osmo-banc-4g,
+ osmo-banc-build,
+ osmo-banc-capture,
+ osmo-banc-ciphering,
+ osmo-banc-demo,
+ osmo-banc-desktop,
+ osmo-banc-doc,
+ osmo-banc-dongle,
+ osmo-banc-fft,
+ osmo-banc-fleet,
+ osmo-banc-gapk,
+ osmo-banc-gprs,
+ osmo-banc-interface,
+ osmo-banc-ism,
+ osmo-banc-lora-link,
+ osmo-banc-magnetite,
+ osmo-banc-node,
+ osmo-banc-ofono,
+ osmo-banc-operator,
+ osmo-banc-pbx,
+ osmo-banc-perf,
+ osmo-banc-repo,
+ osmo-banc-rescue,
+ osmo-banc-scheduler,
+ osmo-banc-security,
+ osmo-banc-sim,
+ osmo-banc-sms,
+ osmo-banc-sound,
+ osmo-banc-ss7,
+ osmo-banc-transceiver,
+ osmo-banc-wan,
+ osmo-banc-wireguard
+Description: Every package of the pl4ystore PPA (GSM bench without RF)
+ One package that installs the whole PPA: operator-full (the bench with
+ the emulated DSP and with gr-gsm), the earlier metapackages osmo-all,
+ osmo-dsp and osmo-grgsm, the osmo-gtk window, operator-tools (every bench
+ tool), the demo, gsup-smsc-proto and all the osmo-banc-* modules
+ (installed into /opt/GSM/<module>).
+ .
+ Install osmo-banc-repo and run apt update first (Osmocom's repository),
+ then: sudo apt install operator-ppa. The DSP ROM and the layer 1 firmware
+ are in no package: sudo dspcon --dl-rom-web; sudo qosmocon --dl-l1-web.

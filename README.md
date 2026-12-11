@@ -5,6 +5,7 @@ The GSM bench, from one command: **install** it (the metapackages `operator-dsp`
 
 ```sh
 sudo add-apt-repository -y ppa:pl4ystore/ppa && sudo apt install operator-full
+sudo apt install operator-ppa                # or: every package of the PPA
 operator-full status                         # each module of the core: installed, version, PPA or built here
 
 operator-full tools                          # every tool: selected, installed, which module holds it
@@ -23,7 +24,7 @@ operator-full ps | attach | stop | restart
 |---|---|
 | `operator-full` | the command (also `operator-dsp`, `operator-grgsm`: the name says which metapackage) |
 | `CORE` | the modules of the core, one per line; the same list as the Depends of `operator-dsp` (`assemble.sh` checks it) |
-| `debian/` | the metapackages. `operator-dsp`: exactly what `interface`, `osmocom`, `pbx`, `dspcon`, `qosmocon`, `mobile` need, plus `osmo-all` (the orchestration). `operator-grgsm`: without the DSP, with gr-gsm. `operator-full`: both |
+| `debian/` | the metapackages. `operator-dsp`: exactly what `interface`, `osmocom`, `pbx`, `dspcon`, `qosmocon`, `mobile` need, plus `osmo-all` (the orchestration). `operator-grgsm`: without the DSP, with gr-gsm. `operator-full`: both. `operator-ppa`: every package of the PPA (operator-full, osmo-gtk, operator-tools, the osmo-banc-* modules, the earlier metapackages, demo) |
 | `assemble.sh DEST` | the source tree for the PPA; the Build-Depends are the union of the core's (`OSMO_PPA`: osmo-ppa's tree, else a clone) |
 | `MIGRATION.md` | where each part of osmo-operator went |
 
