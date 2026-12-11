@@ -307,7 +307,7 @@ outils() {
 
 # ── the bench, orchestrated: osmo-all starts interface, osmocom, pbx, then the phone ──────────
 banc() {
-    command -v osmo-all >/dev/null || { echo "operator-full : osmo-all absent (sudo apt install osmo-all)" >&2; exit 1; }
+    command -v osmo-all >/dev/null || [ "$DRY" = 1 ] || { echo "operator-full : osmo-all absent (sudo apt install osmo-all)" >&2; exit 1; }
     local action="$1" m="${2:-ti}" args=()
     case "$m" in ti|dsp) args=(pbx) ;; free|libre) args=(--rom-free pbx) ;; grgsm|no-rom) args=(--no-rom pbx) ;;
         *) echo "operator-full $action : mode ti, free ou grgsm" >&2; exit 2 ;; esac
