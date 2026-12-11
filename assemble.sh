@@ -8,7 +8,10 @@
 # that is built. From GitHub only when there is no clone there (/opt/GSM/<name> is where the
 # packages install, not a clone). --fetch changes nothing here (nothing pinned to fetch).
 set -euo pipefail
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; PPA_TREE="$(dirname "$HERE")"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# osmo-ppa's tree (its assembled packages: qosmo, c54x, osmocom-bb): $OSMO_PPA, else the folder above
+# when operator-full is osmo-ppa's subfolder, else a clone of github.com/bbaranoff/osmo-ppa (below)
+PPA_TREE="${OSMO_PPA:-$(dirname "$HERE")}"
 GSM="${GSM_ROOT:-/opt/GSM}"; DEST="${1:?assemble.sh DEST [--fetch]}"
 mkdir -p "$DEST"
 cp -r "$HERE/debian" "$DEST/"; install -m755 "$HERE/operator-full" "$DEST/operator-full"; install -m644 "$HERE/CORE" "$DEST/CORE"
@@ -21,13 +24,14 @@ champ() {   # control-file field [package]: a field of the source stanza, or of 
 }
 liste() { tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s/[[:space:]]\{1,\}/ /g' | grep -v '^$' || true; }
 
-# CORE and the Depends of operator-dsp say the same modules (not modules: osmo-banc-repo, osmo-ppa's
-# osmo-all source; the osmo-* services, Osmocom's; asterisk, pulseaudio-utils, telnet, Ubuntu's)
+# CORE and the Depends of operator-dsp say the same modules (not modules: osmo-banc-repo, osmo-all (the
+# orchestration, osmo-ppa's osmo-all source); the osmo-* services, Osmocom's; asterisk, pulseaudio-utils, telnet, Ubuntu's)
 core="$(awk '!/^#/ && NF >= 4 { print $4 }' "$HERE/CORE")"
-deps="$(champ "$HERE/debian/control" Depends operator-dsp | liste | grep -vxE '\$\{misc:Depends\}|osmo-banc-repo|osmo-(stp|hlr|mgw|msc|bsc|bts-trx|sip-connector)|asterisk|pulseaudio-utils|inetutils-telnet .*')"
+deps="$(champ "$HERE/debian/control" Depends operator-dsp | liste | grep -vxE '\$\{misc:Depends\}|osmo-banc-repo|osmo-(stp|hlr|mgw|msc|bsc|bts-trx|sip-connector)|asterisk|pulseaudio-utils|inetutils-telnet .*|osmo-all')"
 [ "$core" = "$deps" ] || { echo "assemble.sh : CORE et les Depends de debian/control diffèrent :"; diff <(echo "$core") <(echo "$deps"); exit 1; } >&2
 
 t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
+[ -d "$PPA_TREE/qosmo/debian" ] || { git clone -q --depth 1 https://github.com/bbaranoff/osmo-ppa "$t/osmo-ppa" >&2; PPA_TREE="$t/osmo-ppa"; }
 union="$(
     while read -r module depot _; do
         case "$depot" in

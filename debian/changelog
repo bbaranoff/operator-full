@@ -1,4 +1,4 @@
-osmo-operator-full (0.1~local) noble; urgency=medium
+operator-full (0.1~local) noble; urgency=medium
 
   * Packaging.
 

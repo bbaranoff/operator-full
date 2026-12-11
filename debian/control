@@ -8,7 +8,7 @@ Maintainer: bbaranoff <bastienbaranoff@hotmail.fr>
 # the Depends, an « apt install operator-dsp » does not take them.
 Build-Depends: debhelper-compat (= 13)
 Standards-Version: 4.6.2
-Homepage: https://github.com/bbaranoff/osmo-ppa
+Homepage: https://github.com/bbaranoff/operator-full
 Rules-Requires-Root: no
 
 Package: operator-dsp
@@ -30,7 +30,9 @@ Depends: ${misc:Depends},
  osmo-sip-connector,
  asterisk,
  pulseaudio-utils,
- inetutils-telnet | telnet | socat
+ inetutils-telnet | telnet | socat,
+ osmo-all
+Suggests: operator-tools
 Conflicts: osmo-operator-full
 Replaces: osmo-operator-full
 Description: The GSM bench with the emulated Calypso phone: what its six commands need
@@ -44,7 +46,9 @@ Description: The GSM bench with the emulated Calypso phone: what its six command
     telnet or socat (the subscribers are written into the HLR through its VTY);
   - pbx: osmo-banc-pbx, asterisk, osmo-sip-connector;
   - dspcon: c54x-exe; qosmocon: qosmo; mobile: osmocom-bb-host;
-  - osmo-banc-repo: Osmocom's own repository, where the osmo-* services come from.
+  - osmo-banc-repo: Osmocom's own repository, where the osmo-* services come from;
+  - osmo-all: the orchestration (operator-full start, stop, ps).
+ The tools (operator-tools, one package each) are chosen with operator-full tools.
  Not here because not needed by these commands: GPRS (osmo-ggsn, osmo-sgsn,
  osmo-pcu), tmux, GNU Radio and gr-gsm (the packages operator-grgsm, operator-full).
  In no package, fetched once at your request: the TI DSP ROM

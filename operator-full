@@ -25,6 +25,20 @@
 #        installs what is needed to compile them. Then: cd DIR/<module>-<version>; dpkg-buildpackage -b
 #
 #   operator-full status     for each module: installed or not, version, from where (PPA or built here)
+#
+# The tools of the bench (operator-tools: one package per tool, operator-tool-<name>), selected
+# one by one; the selection is kept in /etc/operator-full/tools and installed by apt:
+#   operator-full tools [list]          every tool: selected, installed, where it comes from
+#   sudo operator-full tools select NAME...     select and install (osmo-panel, osmo-reglages.py ...)
+#   sudo operator-full tools deselect NAME...   deselect and remove (the modules they pulled stay:
+#                                               apt autoremove takes them if nothing else needs them)
+#   sudo operator-full tools apply      install the whole selection (a new machine, same file)
+#   sudo operator-full tools all        select every tool (the metapackage operator-tools)
+#
+# The bench, orchestrated (osmo-all: interface, osmocom, pbx, then the phone, in that order):
+#   operator-full start [ti|free|grgsm]  ti: the DSP on TI's ROM (default); free: the free ROM;
+#                                        grgsm: no DSP, gr-gsm's layer 1 (osmo-all --no-rom)
+#   operator-full stop | restart [MODE] | ps | attach
 #   operator-full --help     this text
 #
 # --dry-run (with install or source): shows the steps, does nothing.
@@ -230,9 +244,77 @@ statut() {
     else echo "sources du PPA (deb-src) : non activées - pour « operator-full source » : $(commande_deb_src)"; fi
 }
 
+# ── the tools: one package each (operator-tools), the selection in /etc/operator-full/tools ──
+SELECTION="${OPERATOR_FULL_TOOLS:-/etc/operator-full/tools}"
+paquet_outil() {   # osmo-panel.py, osmo_gtk_fft, operator-tool-x -> operator-tool-<name>
+    local n="${1#operator-tool-}"; n="${n%.py}"; n="${n%.sh}"; n="${n%.exp}"
+    n="$(printf '%s' "$n" | tr '[:upper:]_' '[:lower:]-')"; printf 'operator-tool-%s' "$n"
+}
+outils_dispo() { apt-cache pkgnames operator-tool- 2>/dev/null | sort; }
+selection() { [ -r "$SELECTION" ] && grep -v '^[[:space:]]*\(#\|$\)' "$SELECTION" | sort -u || true; }
+ecrire_selection() {   # the packages, one per line, sorted
+    faire mkdir -p "$(dirname "$SELECTION")"
+    if [ "$DRY" = 1 ]; then printf '  + (%s: %s)\n' "$SELECTION" "$*"; return; fi
+    { echo "# operator-full tools: the tools selected on this machine (operator-full tools apply installs them)"
+      printf '%s\n' "$@" | grep -v '^$' | sort -u; } > "$SELECTION"
+}
+outils_liste() {
+    local dispo; dispo="$(outils_dispo)"
+    if [ -z "$dispo" ]; then
+        echo "operator-full tools : aucun paquet operator-tool-* connu d'apt (le PPA a-t-il operator-tools ? sudo apt update)"; return 0
+    fi
+    local sel; sel="$(selection)"
+    # one apt-cache show for all: the module of each tool is in its description
+    declare -A ou=()
+    while IFS='|' read -r p d; do ou[$p]="$d"; done < <(apt-cache show --no-all-versions $dispo 2>/dev/null | awk '
+        /^Package:/ { p = $2 } /^Description:/ { d = "operator-tools"; if (match($0, /in the module [^)]*/)) d = substr($0, RSTART + 14, RLENGTH - 14); print p "|" d }')
+    ligne_statut outil sélection installé module ""
+    local p etat
+    for p in $dispo; do
+        etat="non"; [[ "$(dpkg-query -W -f='${db:Status-Abbrev}' "$p" 2>/dev/null)" == ii* ]] && etat="oui"
+        ligne_statut "${p#operator-tool-}" "$(grep -qx "$p" <<<"$sel" && echo oui || echo -)" "$etat" "${ou[$p]:-?}" ""
+    done
+    echo "$(wc -w <<<"$dispo") outils, $(grep -c . <<<"$sel" || true) sélectionnés ($SELECTION)"
+}
+outils() {
+    local sous="$1"; shift || true
+    case "$sous" in
+        ""|list) outils_liste ;;
+        select|deselect|apply|all)
+            root tools "$sous"; local sel p ps=()
+            sel="$(selection)"
+            for p in "$@"; do ps+=("$(paquet_outil "$p")"); done
+            case "$sous" in
+                select)   [ ${#ps[@]} -gt 0 ] || { echo "operator-full tools select NOM..." >&2; exit 2; }
+                          ecrire_selection $sel "${ps[@]}"; faire apt-get install -y "${ps[@]}" ;;
+                deselect) [ ${#ps[@]} -gt 0 ] || { echo "operator-full tools deselect NOM..." >&2; exit 2; }
+                          ecrire_selection $(grep -vxF -f <(printf '%s\n' "${ps[@]}") <<<"$sel" || true)
+                          faire apt-get remove -y "${ps[@]}" ;;
+                apply)    [ -n "$sel" ] || { echo "operator-full tools apply : sélection vide ($SELECTION)"; return 0; }
+                          # shellcheck disable=SC2086
+                          faire apt-get install -y $sel ;;
+                all)      # shellcheck disable=SC2046
+                          ecrire_selection $(outils_dispo); faire apt-get install -y operator-tools ;;
+            esac ;;
+        *) echo "operator-full tools : list, select, deselect, apply ou all (operator-full --help)" >&2; exit 2 ;;
+    esac
+}
+
+# ── the bench, orchestrated: osmo-all starts interface, osmocom, pbx, then the phone ──────────
+banc() {
+    command -v osmo-all >/dev/null || { echo "operator-full : osmo-all absent (sudo apt install osmo-all)" >&2; exit 1; }
+    local action="$1" m="${2:-ti}" args=()
+    case "$m" in ti|dsp) args=(pbx) ;; free|libre) args=(--rom-free pbx) ;; grgsm|no-rom) args=(--no-rom pbx) ;;
+        *) echo "operator-full $action : mode ti, free ou grgsm" >&2; exit 2 ;; esac
+    case "$action" in
+        start)   faire osmo-all "${args[@]}" ;;
+        restart) faire osmo-all stop; faire osmo-all "${args[@]}" ;;
+    esac
+}
+
 # ── the arguments ────────────────────────────────────────────────────────────────────────
 cmd="${1:-}"; [ $# -gt 0 ] && shift
-mode=""; [ "$cmd" = install ] && { mode="${1:-}"; [ $# -gt 0 ] && shift; }
+mode=""; case "$cmd" in install|tools) mode="${1:-}"; [ $# -gt 0 ] && shift ;; esac
 dir="$DIR_DEF"; noms=()
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -261,6 +343,11 @@ case "$cmd/$mode" in
                     apt_source "$dir" $srcs
                     echo; echo "sources dans $dir ; pour compiler un module : cd $dir/<paquet>-<version> && dpkg-buildpackage -b -us -uc" ;;
     status/)        statut ;;
+    tools/*)        outils "$mode" "${noms[@]+"${noms[@]}"}" ;;
+    start/|restart/) banc "$cmd" "${noms[0]:-ti}" ;;
+    stop/)          faire osmo-all stop ;;
+    ps/)            osmo-all status ;;
+    attach/)        exec osmo-all attach ;;
     install/*)      echo "operator-full install : apt, git ou source (operator-full --help)" >&2; exit 2 ;;
     *)              echo "operator-full : commande inconnue : $cmd (operator-full --help)" >&2; exit 2 ;;
 esac
