@@ -40,10 +40,17 @@
 #                                        grgsm: no DSP, gr-gsm's layer 1 (osmo-all --no-rom)
 #   operator-full stop | restart [MODE] | ps | attach
 #
-# The ISO (a live system of the bench, Ubuntu noble, Plymouth's « operator » theme), built from the
-# packages of the PPA by the build module (CIBLE=iso: debootstrap, the profile's metapackage in the
-# chroot, casper, GRUB); the build module is /opt/GSM/build (osmo-banc-build) or a clone of it:
-#   sudo operator-full iso [dsp|grgsm|full] [--sortie DIR]   default full, DIR ./operator-full-iso
+# The images of the bench, built from the packages of the PPA by the build module (/opt/GSM/build,
+# osmo-banc-build, or a clone of it); the commands operator-iso, operator-arm, operator-docker call these:
+#   sudo operator-full iso [dsp|grgsm|full] [--sortie DIR]   the live ISO (amd64, Ubuntu noble, Plymouth's
+#        « operator » theme; CIBLE=iso: debootstrap, the profile's metapackage in the chroot, casper,
+#        GRUB). Default full, DIR ./operator-full-iso
+#   sudo operator-full arm [dsp|grgsm|full] [--board B] [--sortie DIR]   an arm64 SD image (CIBLE=arm:
+#        armbian/build, the profile's metapackage in the image). Default full, rpi4b, ./operator-full-arm
+#   operator-full docker [dsp|grgsm|full] [--image NAME] [--arch amd64|arm64] [--sortie DIR]   a Docker
+#        image (CIBLE=docker: ubuntu:24.04, the profile's metapackage from the PPA). Default full,
+#        operator-full:<profile>, the host's architecture; the logs in DIR (./operator-full-docker).
+#        Root, or a member of the docker group. The command operator-docker calls this one.
 #   operator-full --help     this text
 #
 # --dry-run (with install or source): shows the steps, does nothing.
@@ -317,20 +324,28 @@ banc() {
     esac
 }
 
-# ── the ISO: the build module's CIBLE=iso, with the profile of a metapackage ────────────────
-iso() {
-    local profil="${1:-full}" sortie="${ISO_SORTIE:-$PWD/operator-full-iso}" b
-    case "$profil" in dsp|grgsm|full) ;; *) echo "operator-full iso : dsp, grgsm ou full" >&2; exit 2 ;; esac
-    root iso "$profil"
-    if [ -x /opt/GSM/build/compile.sh ]; then b=/opt/GSM/build
-    else
-        b="${XDG_CACHE_HOME:-$HOME/.cache}/operator-full/build"
-        if [ -d "$b/.git" ]; then faire git -C "$b" pull -q --ff-only
-        else faire git clone -q --depth 1 "${DEPOTS_URL:-https://github.com/bbaranoff}/build" "$b" \
-                 || { echo "operator-full iso : clone de build impossible (réseau ? ou DEPOTS_URL=file:///clones)" >&2; exit 1; }; fi
-    fi
+# ── the images: the build module's CIBLE=iso or CIBLE=arm, with the profile of a metapackage ──
+module_build() {   # the build module: installed, or a clone kept in the cache
+    if [ -x /opt/GSM/build/compile.sh ]; then echo /opt/GSM/build; return; fi
+    local b="${XDG_CACHE_HOME:-$HOME/.cache}/operator-full/build"
+    if [ -d "$b/.git" ]; then faire git -C "$b" pull -q --ff-only >&2
+    else faire git clone -q --depth 1 "${DEPOTS_URL:-https://github.com/bbaranoff}/build" "$b" >&2 \
+             || { echo "operator-full : clone de build impossible (réseau ? ou DEPOTS_URL=file:///clones)" >&2; exit 1; }; fi
+    echo "$b"
+}
+image() {   # iso|arm PROFILE
+    local cible="$1" profil="${2:-full}" sortie b extra=()
+    case "$profil" in dsp|grgsm|full) ;; *) echo "operator-full $cible : dsp, grgsm ou full" >&2; exit 2 ;; esac
+    sortie="${ISO_SORTIE:-$PWD/operator-full-$cible}"
+    case "$cible" in
+        iso) root "$cible" "$profil"; extra=(ISO_NOM="${ISO_NOM:-operator-full}") ;;
+        arm) root "$cible" "$profil"; extra=(BOARD="${BOARD:-rpi4b}") ;;
+        docker)   # root or the docker group: docker says it itself when it cannot
+            extra=(IMAGE="${IMAGE:-operator-full:$profil}"); [ -n "${ARCH:-}" ] && extra+=(ARCH="$ARCH") ;;
+    esac
+    b="$(module_build)"
     faire mkdir -p "$sortie"
-    faire env SORTIE="$sortie" "$b/compile.sh" CIBLE=iso PROFIL="$profil" MODE=deb ISO_NOM=operator-full
+    faire env SORTIE="$sortie" "$b/compile.sh" CIBLE="$cible" PROFIL="$profil" MODE=deb "${extra[@]}"
 }
 
 # ── the arguments ────────────────────────────────────────────────────────────────────────
@@ -343,6 +358,9 @@ while [ $# -gt 0 ]; do
         --src)     dir="${2:?--src DIR}"; shift ;;
         --src=*)   dir="${1#--src=}" ;;
         --sortie)  ISO_SORTIE="${2:?--sortie DIR}"; shift ;;
+        --board)   BOARD="${2:?--board CARTE}"; shift ;;
+        --image)   IMAGE="${2:?--image NOM}"; shift ;;
+        --arch)    ARCH="${2:?--arch amd64|arm64}"; shift ;;
         -h|--help) aide; exit 0 ;;
         -*)        echo "operator-full : option inconnue : $1 (operator-full --help)" >&2; exit 2 ;;
         *)         noms+=("$1") ;;
@@ -368,7 +386,7 @@ case "$cmd/$mode" in
     tools/*)        outils "$mode" "${noms[@]+"${noms[@]}"}" ;;
     start/|restart/) banc "$cmd" "${noms[0]:-ti}" ;;
     stop/)          faire osmo-all stop ;;
-    iso/)           iso "${noms[0]:-full}" ;;
+    iso/|arm/|docker/) image "$cmd" "${noms[0]:-full}" ;;
     ps/)            osmo-all status ;;
     attach/)        exec osmo-all attach ;;
     install/*)      echo "operator-full install : apt, git ou source (operator-full --help)" >&2; exit 2 ;;

@@ -1,21 +1,13 @@
 name: operator-full
 # On each push: the command checked (bash -n, shellcheck errors, every sub-command in --dry-run), then
 # the metapackages built (assemble.sh: the Build-Depends of the core, osmo-ppa's tree cloned; then
-# dpkg-buildpackage), their .deb kept as an artifact. By hand (workflow_dispatch, iso=true): the live
-# ISO, sudo operator-full iso PROFILE (the build module's CIBLE=iso, Plymouth's operator theme), kept
-# as an artifact too.
+# dpkg-buildpackage), their .deb kept as an artifact. The images themselves are built by the workflows
+# of operator-iso (the live ISO), operator-arm (the SD images) and operator-docker (the Docker image),
+# which call operator-full iso / arm / docker.
 on:
   push:
   pull_request:
   workflow_dispatch:
-    inputs:
-      iso:
-        description: "also build the live ISO"
-        type: boolean
-        default: false
-      profil:
-        description: "the ISO's profile: dsp, grgsm or full"
-        default: "full"
 
 jobs:
   check:
@@ -31,7 +23,7 @@ jobs:
         run: |
           ./operator-full --help | grep -q 'operator-full tools'
           for c in "install apt" "install git" "install source" "tools select osmo-panel" "tools deselect osmo-panel" \
-                   "tools apply" "tools all" "start" "start free" "start grgsm" "restart" "stop" "iso dsp" "iso full"; do
+                   "tools apply" "tools all" "start" "start free" "start grgsm" "restart" "stop" "iso dsp" "iso full" "arm dsp --board orangepi5" "docker grgsm --image t:1"; do
             echo "== operator-full $c --dry-run"
             OPERATOR_FULL_TOOLS="$RUNNER_TEMP/tools" ./operator-full $c --dry-run
           done
@@ -62,27 +54,3 @@ jobs:
           name: operator-full-debs
           path: debs/*.deb
 
-  iso:
-    if: github.event_name == 'workflow_dispatch' && inputs.iso
-    runs-on: ubuntu-24.04
-    needs: check
-    timeout-minutes: 300
-    steps:
-      - uses: actions/checkout@v4
-      - name: Disk (the runner keeps ~14 GB free; the chroot and its squashfs need more)
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
-          sudo docker image prune -af >/dev/null || true
-          df -h /
-      - name: Tools of the ISO
-        run: sudo apt-get install -y -q debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd64-bin mtools python3-pil python3-numpy fonts-ubuntu
-      - name: operator-full iso ${{ inputs.profil }}
-        run: sudo ./operator-full iso "${{ inputs.profil }}" --sortie "$RUNNER_TEMP/iso"
-      - name: Logs
-        if: always()
-        run: sudo tail -n 40 "$RUNNER_TEMP"/iso/logs/*.log 2>/dev/null || true
-      - uses: actions/upload-artifact@v4
-        with:
-          name: operator-full-iso-${{ inputs.profil }}
-          path: ${{ runner.temp }}/iso/images/*.iso
-          compression-level: 0

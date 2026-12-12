@@ -92,6 +92,8 @@ Description: The GSM bench with the gr-gsm layer 1: no emulated C54x DSP
 Package: operator-full
 Architecture: all
 Depends: ${misc:Depends}, operator-dsp (= ${binary:Version}), operator-grgsm (= ${binary:Version}),
+ operator-tools,
+ osmo-gtk,
  osmo-all,
  osmo-dsp,
  osmo-grgsm,
@@ -128,7 +130,9 @@ Depends: ${misc:Depends}, operator-dsp (= ${binary:Version}), operator-grgsm (= 
 Description: The whole GSM bench: every package of the PPA
  Both benches: operator-dsp (the emulated C54x DSP: interface, osmocom, pbx,
  dspcon, qosmocon, mobile) and operator-grgsm (gr-gsm, grgsm-exe, GNU Radio,
- gr-osmosdr), plus every other package of the PPA: the launchers (osmo-all,
+ gr-osmosdr), the osmo-gtk window and every tool it runs (operator-tools: one
+ package per tool, each a command osmo-<name> in /usr/bin), plus every other
+ package of the PPA: the launchers (osmo-all,
  osmo-dsp, osmo-grgsm), the demo, and every osmo-banc-* module (sms, ss7,
  sim, sound, perf, gprs, 4g, ciphering, capture, ...).
  The legacy packages are gone: osmo-norf-* (osmo-all and osmo-dsp replace

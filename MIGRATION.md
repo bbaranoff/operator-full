@@ -35,11 +35,16 @@ que ces six commandes s'en passent : le GPRS (`osmo-ggsn`, `osmo-sgsn`, `osmo-pc
 ## Les modules logiques sortis d'osmo-operator (2026-12-07)
 
 26 dépôts `github.com/bbaranoff/<module>`, paquet `osmo-banc-<module>`, installé dans
-`/opt/GSM/<module>`, envoyés au PPA par `ppa.sh --modules` : `MODULES`, `-`, `the`, `modules`, `of`, `the`, `bench`, `that`, `modules-install`, `handles:`, `one`, `per`, `line,`, `the`, `name`, `of`, `the`, `module.`, `The`, `package`, `is`, `osmo-banc-<module>,`, `its`, `repository`, `github.com/bbaranoff/<module>,`, `its`, `files`, `in`, `/opt/GSM/<module>.`, `4g`, `build`, `capture`, `ciphering`, `desktop`, `doc`, `dongle`, `fft`, `fleet`, `gapk`, `gprs`, `ism`, `lora-link`, `magnetite`, `node`, `ofono`, `perf`, `rescue`, `scheduler`, `security`, `sim`, `sms`, `ss7`, `transceiver`, `wan`, `wireguard`.
+`/opt/GSM/<module>`, envoyés au PPA par `ppa.sh --modules` : `4g`, `build`, `capture`, `ciphering`, `desktop`, `doc`, `dongle`, `fft`, `fleet`, `gapk`, `gprs`, `ism`, `lora-link`, `magnetite`, `node`, `ofono`, `perf`, `rescue`, `scheduler`, `security`, `sim`, `sms`, `ss7`, `transceiver`, `wan`, `wireguard`.
 
 **État : sortis, pas recâblés.** Leurs fichiers sont ceux d'osmo-operator (`ac030f6`), aux mêmes
 chemins : les scripts attendent encore l'arbre d'osmo-operator. Aucun n'est une dépendance
-d'`operator-dsp`. `build/modules-install deb|source` les installe.
+d'`operator-dsp` ; tous sont dans les `Depends` d'`operator-full`. `build/modules-install deb|source` les installe.
+
+**Leurs outils sont des commandes** (2026-12-12) : chaque outil d'osmo-operator, et tout ce que lance la fenêtre
+osmo-gtk (les vérifications de `ss7/checks`, `start.sh`, `launch.sh` de scheduler…), est un paquet
+`operator-tool-<nom>` d'[operator-tools](https://github.com/bbaranoff/operator-tools) qui met `osmo-<nom>` dans
+`/usr/bin`. `operator-full` dépend d'`operator-tools` et d'`osmo-gtk` : l'ISO du profil `full` les a.
 
 ## Le reste d'osmo-operator
 
@@ -47,14 +52,17 @@ Seulement les modules que ce dépôt nomme déjà (README, commentaires de `ppa.
 
 | module | dépôt | paquet | état |
 |---|---|---|---|
-| gr-gsm | `osmo-ppa/gr-gsm` (bkerler/gr-gsm à un commit épinglé) | gr-gsm | à migrer |
-| grgsm_exe | `osmo-ppa/c54x` ([grgsm_exe](https://github.com/bbaranoff/grgsm_exe) à un commit épinglé) | grgsm-exe | à migrer |
-| la commande osmo-all | `osmo-ppa/osmo-all` | osmo-dsp | à migrer |
-| osmo-gtk | [github.com/bbaranoff/osmo-gtk](https://github.com/bbaranoff/osmo-gtk) (son `debian/`, non envoyé au PPA) | - | à migrer |
+| gr-gsm | `osmo-ppa/gr-gsm` (bkerler/gr-gsm à un commit épinglé) | gr-gsm | migré (`operator-grgsm`) |
+| grgsm_exe | `osmo-ppa/c54x` ([grgsm_exe](https://github.com/bbaranoff/grgsm_exe) à un commit épinglé) | grgsm-exe | migré (`operator-grgsm`) |
+| la commande osmo-all | `osmo-ppa/osmo-all` | osmo-all, osmo-dsp, osmo-grgsm | migré (`operator-dsp`, `operator-full`) |
+| osmo-gtk | [github.com/bbaranoff/osmo-gtk](https://github.com/bbaranoff/osmo-gtk) | osmo-gtk | migré (`operator-full`) ; ses outils : operator-tools |
 | pmos | [github.com/bbaranoff/pmos](https://github.com/bbaranoff/pmos) (son `debian/`, non envoyé au PPA) | - | à migrer |
 | calamares | [github.com/bbaranoff/calamares](https://github.com/bbaranoff/calamares) (son `debian/`, non envoyé au PPA) | - | à migrer |
 | addition | [github.com/bbaranoff/addition](https://github.com/bbaranoff/addition) (son `debian/`, non envoyé au PPA) | - | à migrer |
 | firmware | [github.com/bbaranoff/firmware](https://github.com/bbaranoff/firmware) (dans aucun paquet : `qosmocon --dl-l1-web`) | - | à migrer |
+| build-iso.sh, iso_modules/ | [github.com/bbaranoff/operator-iso](https://github.com/bbaranoff/operator-iso) (`operator-full iso`, le `CIBLE=iso` de build) | operator-iso | à envoyer au PPA |
+| armbian/ | [github.com/bbaranoff/operator-arm](https://github.com/bbaranoff/operator-arm) (`operator-full arm`, le `CIBLE=arm` de build) | operator-arm | à envoyer au PPA |
+| Dockerfile, build.sh, make-docker-image.sh | [github.com/bbaranoff/operator-docker](https://github.com/bbaranoff/operator-docker) (`operator-full docker`, le `CIBLE=docker` de build) | operator-docker | à envoyer au PPA |
 
 Les anciens dépôts `no_rf` et `scripts` ne sont plus des modules : le README les dit repris
 par interface (la commande `no_rf` y est) et répartis dans les autres.
